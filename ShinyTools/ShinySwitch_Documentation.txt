@@ -1,0 +1,170 @@
+# ShinyTools - Shiny Switch Custom UI Implementation
+## Documentation of the Complete Process
+
+This document provides a step-by-step guide on how the custom UI for the Shiny Switch node was implemented, including all the challenges faced and solutions applied.
+
+## 1. Starting Point: Basic Node Structure
+
+We began with a Python class for the node logic:
+```python
+class SimpleSwitch:
+    """
+    Shiny Switch
+    
+    A simple switch node that selects between two inputs based on a toggle option.
+    Features a custom UI with a sliding toggle switch.
+    """
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "input_1": ("ANY",),
+                "input_2": ("ANY",),
+                "label_1": ("STRING", {"default": "OPTION 1", "multiline": False}),
+                "label_2": ("STRING", {"default": "OPTION 2", "multiline": False}),
+                "select_option": (["Option 1", "Option 2"], {"default": "Option 1"}),
+            }
+        }
+
+    RETURN_TYPES = ("ANY",)
+    RETURN_NAMES = ("selected_output",)
+    FUNCTION = "switch_input"
+    CATEGORY = "ShinyTools"
+
+    def switch_input(self, input_1, input_2, label_1, label_2, select_option):
+        """
+        Returns input_1 or input_2 based on select_option.
+        """
+        if select_option == "Option 1":
+            return (input_1,)
+        else:
+            return (input_2,)
+```
+
+## 2. Key Challenges Addressed
+
+Several challenges were overcome in implementing the custom UI:
+
+1. **UI Display Issues**: Initial attempts didn't show the custom UI
+2. **Canvas Drawing**: Needed to use direct canvas drawing instead of DOM elements
+3. **Initialization Timing**: Had to ensure UI elements were drawn after node was fully loaded
+4. **State Management**: Needed to maintain state between widget values and UI state
+5. **Browser Compatibility**: Ensured drawing methods worked across browsers
+
+## 3. Core Implementation Approach
+
+The solution uses these key patterns:
+
+### 3.1. Extension Registration
+We registered a ComfyUI extension to modify the node's behavior:
+```javascript
+app.registerExtension({
+    name: "ShinyTools.ShinySwitch",
+    async setup() {
+        // Setup code
+    },
+    async beforeRegisterNodeDef(nodeType, nodeData) {
+        // Node definition modification code
+    }
+});
+```
+
+### 3.2. Method Overriding
+We stored and called original methods to extend behavior without replacing it:
+```javascript
+const origOnDrawBackground = nodeType.prototype.onDrawBackground;
+nodeType.prototype.onDrawBackground = function(ctx) {
+    if (origOnDrawBackground) {
+        origOnDrawBackground.call(this, ctx);
+    }
+    // Our custom drawing code
+};
+```
+
+### 3.3. Canvas Drawing
+We used direct canvas drawing for UI elements:
+```javascript
+// Example of drawing an option box
+ctx.fillStyle = this.properties.switchValue === 0 ? "#2a662a" : "#333";
+ctx.strokeStyle = "#888";
+ctx.beginPath();
+ctx.rect(padding, optionY, colWidth, optionHeight);
+ctx.fill();
+ctx.stroke();
+```
+
+### 3.4. Event Handling
+We implemented click detection on our custom UI areas:
+```javascript
+const isInside = (p, rect) => {
+    return p[0] >= rect[0] && p[0] <= rect[0] + rect[2] && 
+           p[1] >= rect[1] && p[1] <= rect[1] + rect[3];
+};
+
+if (isInside(pos, this.optionZones[0])) {
+    this.setOption(0);
+    return true;
+}
+```
+
+## 4. Complete JavaScript Implementation
+
+The final implementation includes:
+
+1. **Node Layout Enhancement**: Ensuring the node is tall enough for our UI
+2. **Custom Drawing**: Creating the option boxes and toggle switch
+3. **State Management**: Syncing between visual state and node data
+4. **Error Handling**: Wrapping code in try/catch for reliability
+
+The most important technique was drawing directly on the node's canvas in `onDrawBackground` instead of trying to use custom widgets or `onDrawForeground`.
+
+## 5. Key Files and Their Purpose
+
+1. **shiny_switch.py**: The Python node definition
+2. **web/js/ShinySwitch.js**: The JavaScript for custom UI
+3. **web/js/ShinySwitch.css**: Minimal CSS for dimensions
+4. **web/index.js**: Imports the custom UI JavaScript 
+
+## 6. Troubleshooting Techniques Used
+
+When the UI didn't appear, we:
+1. Added console logging to track execution flow
+2. Simplified the drawing approach to use most basic methods
+3. Changed from `onDrawForeground` to `onDrawBackground`
+4. Added explicit error handling to diagnose issues
+5. Fixed node dimensions to ensure UI had space to render
+
+## 7. Best Practices Identified
+
+These techniques proved most effective:
+
+1. **Use direct canvas drawing** rather than DOM elements
+2. **Store UI element coordinates** for interaction handling
+3. **Chain original methods** instead of replacing them
+4. **Store state in node.properties** for persistence
+5. **Use try/catch blocks** extensively
+6. **Check for undefined/null values** at every step
+7. **Use simple drawing methods** with browser fallbacks
+
+## 8. Final Implementation
+
+The final implementation features:
+
+1. Two option boxes on same line with editable labels
+2. Visual highlight of active option (green background)
+3. Toggle switch slider below options
+4. Click interaction on both options and toggle
+5. State synchronization with node's widget values
+
+## 9. Lessons Learned
+
+The most important insight was that ComfyUI custom node UI requires a different approach than typical web UI:
+
+1. Use the Canvas API directly for drawing
+2. Don't rely on DOM elements or CSS for UI elements
+3. Handle all interaction through mouse events on canvas areas
+4. Keep track of clickable regions manually
+5. Be defensive with error handling and null checks
+6. Override default methods rather than replacing them
+
+This approach creates a reliable, consistent custom UI that integrates well with ComfyUI's node system. 
